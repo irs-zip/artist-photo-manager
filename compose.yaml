@@ -11,8 +11,9 @@ services:
       APM_DATA_DIR: /config
       APM_HOST: 0.0.0.0
       APM_PORT: 8000
-      APM_ALLOWED_HOSTS: "*"
-      APM_SECURE_COOKIES: "false"
+      APM_ALLOWED_HOSTS: "${APM_ALLOWED_HOSTS:-*}"
+      APM_BASE_PATH: "${APM_BASE_PATH:-}"
+      APM_SECURE_COOKIES: "${APM_SECURE_COOKIES:-false}"
     volumes:
       - ./config:/config
       - ${MUSIC_PATH:-./music}:/music
@@ -20,4 +21,3 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-

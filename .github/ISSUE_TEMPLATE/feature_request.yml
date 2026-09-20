@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest a focused improvement to Artist Photo Manager.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Problem or need
+      description: What workflow would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Explain how you expect the feature to work.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Filesystem and safety considerations
+      description: Note any expected reads, writes, overwrites, or permission changes.

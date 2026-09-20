@@ -7,14 +7,27 @@ It is designed for Navidrome-style music libraries, but it does not depend on Na
 The application is configured entirely from the browser after the server starts. It supports
 English and Brazilian Portuguese.
 
+## Features
+
+- Finds folders without `artist.jpg` and queues exact Last.fm matches automatically.
+- Shows the photo for every uncertain candidate before approval.
+- Accepts a different Last.fm artist link when search results are not correct.
+- Accepts a JPG/JPEG uploaded from the administrator's computer when Last.fm has no suitable
+  photo.
+- Provides a protected server-side directory browser and a real permission diagnostic.
+- Keeps analysis, review, and filesystem writes as separate steps.
+
 ## Safety guarantees
 
 - Existing `artist.jpg` files are never overwritten.
 - Artist folders are scanned one level below the configured library root.
 - Symbolic-link artist folders are ignored.
 - Downloads are size, type and dimension checked.
+- Manual uploads must be JPEG, at most 20 MiB, and at least 300 × 300 pixels.
 - Writes use exclusive file creation.
 - The setup screen runs real read/write tests and removes its temporary files.
+- Uploaded photos are staged privately, tied to one analysis and artist, and removed after use or
+  expiry.
 
 ## Quick start with Docker Compose
 
@@ -46,6 +59,11 @@ When configured, the key is used by the documented `artist.search` API. Without 
 application uses its legacy public search mode. Artist photos are validated from the public
 artist-page metadata before download.
 
+If none of the Last.fm candidates is appropriate, open **Review** and select a JPEG from the
+computer running the browser. The application validates it, shows a preview, and adds it to the
+same ready queue. It is not written to the music library until the administrator starts the final
+download step.
+
 API keys, passwords, databases and local configuration are stored under `/config` and must not
 be committed. Users are responsible for complying with the Last.fm terms and applicable image
 rights.
@@ -74,6 +92,7 @@ APM_DATA_DIR=./data .venv/bin/artist-photo-manager
 
 - [Configuration and first run](docs/configuration.md)
 - [Debian and LXC installation](docs/debian-lxc.md)
+- [Release checklist](docs/releasing.md)
 - [Security policy](SECURITY.md)
 - [Português do Brasil](README.pt-BR.md)
 
