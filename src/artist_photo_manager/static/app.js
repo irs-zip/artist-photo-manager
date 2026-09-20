@@ -126,6 +126,7 @@ function renderReport() {
       ? `<img class="photo" src="${base}/api/image?url=${encodeURIComponent(item.image_url)}" alt="${escapeHtml(tr("report.preview", { name: match.name || item.folder }))}" loading="lazy">`
       : '<div class="photo placeholder" aria-hidden="true">?</div>';
     const candidates = (item.candidates || []).map((candidate) => `<div class="candidate-option">
+      <div class="candidate-photo loading" data-candidate-photo><span aria-hidden="true">…</span></div>
       <div class="candidate-copy"><strong>${escapeHtml(candidate.name)}</strong><a href="${escapeHtml(candidate.url)}" target="_blank" rel="noreferrer">${tr("review.view_lastfm")} ↗</a></div>
       <button type="button" class="secondary candidate-resolve" data-url="${escapeHtml(candidate.url)}">${tr("review.approve_candidate")}</button>
     </div>`).join("");
@@ -169,6 +170,43 @@ async function resolveReview(card, button, url) {
   }
 }
 
+async function loadCandidatePreviews(panel) {
+  if (panel.dataset.previewsLoaded === "true" || panel.dataset.previewsLoading === "true") return;
+  const options = Array.from(panel.querySelectorAll(".candidate-option"));
+  const urls = options.map((option) => option.querySelector(".candidate-resolve")?.dataset.url).filter(Boolean);
+  if (!urls.length) return;
+  panel.dataset.previewsLoading = "true";
+  try {
+    const response = await api(`${base}/api/candidates/preview`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ urls }),
+    });
+    const previews = new Map(response.items.map((item) => [item.requested_url, item]));
+    options.forEach((option) => {
+      const button = option.querySelector(".candidate-resolve");
+      const photo = option.querySelector("[data-candidate-photo]");
+      const preview = previews.get(button.dataset.url);
+      photo.classList.remove("loading");
+      if (preview?.image_url) {
+        photo.innerHTML = `<img src="${base}/api/image?url=${encodeURIComponent(preview.image_url)}" alt="${escapeHtml(tr("report.preview", { name: preview.name }))}" loading="lazy">`;
+        option.querySelector(".candidate-copy strong").textContent = preview.name;
+      } else {
+        photo.innerHTML = '<span aria-hidden="true">?</span>';
+        if (preview?.error) photo.title = preview.error;
+      }
+    });
+    panel.dataset.previewsLoaded = "true";
+  } catch (error) {
+    options.forEach((option) => {
+      const photo = option.querySelector("[data-candidate-photo]");
+      photo.classList.remove("loading"); photo.innerHTML = '<span aria-hidden="true">?</span>'; photo.title = error.message;
+    });
+  } finally {
+    panel.dataset.previewsLoading = "false";
+  }
+}
+
 document.querySelector("#results")?.addEventListener("click", async (event) => {
   const toggle = event.target.closest(".review-toggle");
   if (toggle) {
@@ -176,7 +214,10 @@ document.querySelector("#results")?.addEventListener("click", async (event) => {
     if (!panel) return;
     const willOpen = panel.hidden; panel.hidden = !willOpen;
     toggle.setAttribute("aria-expanded", String(willOpen));
-    if (willOpen) panel.querySelector(".candidate-resolve, .link")?.focus();
+    if (willOpen) {
+      panel.querySelector(".candidate-resolve, .link")?.focus();
+      loadCandidatePreviews(panel);
+    }
     return;
   }
   const candidateButton = event.target.closest(".candidate-resolve");

@@ -47,6 +47,14 @@ def test_first_run_configures_library_and_opens_settings(tmp_path: Path):
         assert diagnostic.json()["readable"] is True
         assert diagnostic.json()["writable"] is True
 
+        browser = client.post(
+            "/api/setup/directory-browse",
+            headers={"X-CSRF-Token": csrf},
+            json={"path": str(tmp_path), "setup_token": token},
+        )
+        assert browser.status_code == 200
+        assert "music" in {item["name"] for item in browser.json()["directories"]}
+
         complete = client.post(
             "/setup",
             data={
@@ -68,6 +76,19 @@ def test_first_run_configures_library_and_opens_settings(tmp_path: Path):
         home = client.get("/")
         assert home.status_code == 200
         assert "Fotos de artistas" in home.text
+        _, _, worker = app.state.runtime.require()
+        worker.client.artist_page = lambda url: {
+            "name": "EXID",
+            "url": url,
+            "image_url": "https://lastfm-img.freetls.fastly.net/i/u/ar0/example.jpg",
+        }
+        previews = client.post(
+            "/api/candidates/preview",
+            headers={"X-CSRF-Token": csrf_from(home.text)},
+            json={"urls": ["https://www.last.fm/music/EXID"]},
+        )
+        assert previews.status_code == 200
+        assert previews.json()["items"][0]["name"] == "EXID"
         settings = client.get("/settings")
         assert settings.status_code == 200
         assert str(music) in settings.text
@@ -133,3 +154,10 @@ def test_setup_api_rejects_wrong_token(tmp_path: Path):
             json={"path": str(tmp_path), "setup_token": "wrong"},
         )
         assert response.status_code == 403
+
+        browse = client.post(
+            "/api/setup/directory-browse",
+            headers={"X-CSRF-Token": csrf},
+            json={"path": "/", "setup_token": "wrong"},
+        )
+        assert browse.status_code == 403

@@ -1,0 +1,21 @@
+<dialog id="directory-browser" class="directory-browser" aria-labelledby="directory-browser-title">
+  <div class="browser-header">
+    <div>
+      <p class="eyebrow">{{ t('browser.eyebrow') }}</p>
+      <h2 id="directory-browser-title">{{ t('browser.title') }}</h2>
+    </div>
+    <button id="close-directory-browser" type="button" class="icon-button" aria-label="{{ t('browser.close') }}">×</button>
+  </div>
+  <p class="browser-help">{{ t('browser.help') }}</p>
+  <nav id="directory-shortcuts" class="directory-shortcuts" aria-label="{{ t('browser.shortcuts') }}"></nav>
+  <nav id="directory-breadcrumbs" class="directory-breadcrumbs" aria-label="{{ t('browser.location') }}"></nav>
+  <div id="directory-browser-status" class="browser-status" aria-live="polite"></div>
+  <div id="directory-list" class="directory-list" role="list"></div>
+  <div class="browser-footer">
+    <div>
+      <strong id="directory-current">/</strong>
+      <small id="directory-permissions"></small>
+    </div>
+    <button id="select-directory" type="button" class="primary">{{ t('browser.select') }}</button>
+  </div>
+</dialog>

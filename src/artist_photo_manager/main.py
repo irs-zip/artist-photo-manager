@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import __version__
 from .config import BootstrapSettings, ConfigStore
 from .core import LastFmClient, read_report, usable_image_url
-from .diagnostics import diagnose_directory
+from .diagnostics import browse_directories, diagnose_directory
 from .i18n import catalog, normalize_locale, translate
 from .runtime import Runtime
 from .security import (
@@ -40,6 +41,11 @@ class DirectoryTestRequest(BaseModel):
     setup_token: str = Field(default="", max_length=256)
 
 
+class DirectoryBrowseRequest(BaseModel):
+    path: str = Field(default="/", min_length=1, max_length=4096)
+    setup_token: str = Field(default="", max_length=256)
+
+
 class ApiKeyTestRequest(BaseModel):
     api_key: str = Field(default="", max_length=256)
     setup_token: str = Field(default="", max_length=256)
@@ -48,6 +54,10 @@ class ApiKeyTestRequest(BaseModel):
 class ResolveRequest(BaseModel):
     folder: str = Field(min_length=1, max_length=255)
     url: str = Field(min_length=20, max_length=1000)
+
+
+class CandidatePreviewRequest(BaseModel):
+    urls: list[str] = Field(min_length=1, max_length=5)
 
 
 class ApplyRequest(BaseModel):
@@ -238,6 +248,19 @@ def create_app(bootstrap: BootstrapSettings | None = None) -> FastAPI:
     def setup_directory_test(request: Request, data: DirectoryTestRequest):
         require_setup_access(request, data.setup_token)
         return diagnose_directory(data.path)
+
+    @app.post("/api/setup/directory-browse")
+    def setup_directory_browse(request: Request, data: DirectoryBrowseRequest):
+        require_setup_access(request, data.setup_token)
+        try:
+            return browse_directories(data.path)
+        except ValueError as error:
+            raise HTTPException(
+                status_code=422,
+                detail=translate(
+                    request_locale(request), "browser.unavailable", detail=str(error)
+                ),
+            ) from error
 
     @app.post("/api/setup/lastfm-test")
     def setup_lastfm_test(request: Request, data: ApiKeyTestRequest):
@@ -506,6 +529,29 @@ def create_app(bootstrap: BootstrapSettings | None = None) -> FastAPI:
             )
         except (RuntimeError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @app.post("/api/candidates/preview")
+    def candidate_previews(request: Request, data: CandidatePreviewRequest):
+        require_login(request)
+        validate_csrf(request, request.headers.get("X-CSRF-Token"))
+        _, _, worker = runtime.require()
+        urls = list(dict.fromkeys(data.urls))
+
+        def preview(url: str) -> dict[str, object]:
+            try:
+                match = worker.client.artist_page(url)
+                return {
+                    "requested_url": url,
+                    "name": match["name"],
+                    "url": match["url"],
+                    "image_url": match["image_url"],
+                }
+            except (RuntimeError, ValueError) as error:
+                return {"requested_url": url, "error": str(error)}
+
+        with ThreadPoolExecutor(max_workers=min(3, len(urls))) as executor:
+            items = list(executor.map(preview, urls))
+        return {"items": items}
 
     @app.get("/api/image")
     def image(request: Request, url: str = Query(..., min_length=20, max_length=1000)):

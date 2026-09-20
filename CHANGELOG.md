@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - Unreleased
+
+- Add a protected, read-only server directory browser to setup and settings.
+- Show candidate artist photos when a review card is opened.
+
 ## 0.1.2 - Unreleased
 
 - Request explicit HTML responses from Last.fm artist pages instead of receiving its JavaScript-only client challenge.

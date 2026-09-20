@@ -4,6 +4,9 @@ import os
 import secrets
 from pathlib import Path
 
+DIRECTORY_LIST_LIMIT = 250
+DIRECTORY_SHORTCUTS = ("/", "/music", "/mnt", "/media", "/srv", "/home")
+
 
 def _check(name: str, ok: bool, detail: str = "") -> dict[str, object]:
     return {"name": name, "ok": ok, "detail": detail}
@@ -123,4 +126,64 @@ def diagnose_directory(value: str) -> dict[str, object]:
         "writable": writable,
         "artist_folders_sampled": len(sampled_artist_dirs),
         "checks": checks,
+    }
+
+
+def browse_directories(value: str) -> dict[str, object]:
+    supplied = Path(value or "/").expanduser()
+    if not supplied.is_absolute():
+        raise ValueError("Directory path must be absolute")
+    current = supplied.resolve(strict=False)
+    if not current.is_dir() or not os.access(current, os.R_OK | os.X_OK):
+        raise ValueError("Directory is not accessible")
+
+    try:
+        entries = sorted(
+            (
+                entry
+                for entry in current.iterdir()
+                if not entry.is_symlink() and entry.is_dir()
+            ),
+            key=lambda entry: (entry.name.startswith("."), entry.name.casefold()),
+        )
+    except OSError as error:
+        raise ValueError(error.strerror or "Directory cannot be listed") from error
+
+    limited = entries[:DIRECTORY_LIST_LIMIT]
+    directories = [
+        {
+            "name": entry.name,
+            "path": str(entry),
+            "readable": os.access(entry, os.R_OK | os.X_OK),
+            "writable": os.access(entry, os.W_OK | os.X_OK),
+        }
+        for entry in limited
+    ]
+
+    breadcrumbs = [{"name": "/", "path": "/"}]
+    cursor = Path("/")
+    for part in current.parts[1:]:
+        cursor /= part
+        breadcrumbs.append({"name": part, "path": str(cursor)})
+
+    shortcuts = []
+    for shortcut_value in DIRECTORY_SHORTCUTS:
+        shortcut = Path(shortcut_value)
+        if shortcut.is_dir() and not shortcut.is_symlink() and os.access(shortcut, os.R_OK | os.X_OK):
+            shortcuts.append({"name": shortcut_value, "path": shortcut_value})
+
+    try:
+        read_only = bool(os.statvfs(current).f_flag & os.ST_RDONLY)
+    except OSError:
+        read_only = True
+    return {
+        "path": str(current),
+        "parent": None if current == Path("/") else str(current.parent),
+        "readable": True,
+        "writable": os.access(current, os.W_OK | os.X_OK) and not read_only,
+        "breadcrumbs": breadcrumbs,
+        "shortcuts": shortcuts,
+        "directories": directories,
+        "truncated": len(entries) > DIRECTORY_LIST_LIMIT,
+        "limit": DIRECTORY_LIST_LIMIT,
     }

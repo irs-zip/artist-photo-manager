@@ -34,7 +34,10 @@
             <p>{{ t('setup.library_help') }}</p>
             <div class="test-row">
               <label>{{ t('setup.library') }}<input id="music-root" name="music_root" value="{{ music_root }}" required></label>
-              <button id="test-directory" type="button" class="secondary">{{ t('setup.test_directory') }}</button>
+              <div class="test-buttons">
+                <button id="browse-directory" type="button" class="secondary">{{ t('browser.open') }}</button>
+                <button id="test-directory" type="button" class="secondary">{{ t('setup.test_directory') }}</button>
+              </div>
             </div>
             <div id="directory-result" class="test-result" aria-live="polite" hidden></div>
           </div>
@@ -57,6 +60,6 @@
         <button type="submit" class="primary setup-submit">{{ t('settings.save') }}</button>
       </form>
     </main>
+    {% include '_directory_browser.html' %}
   </body>
 </html>
-

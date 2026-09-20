@@ -8,6 +8,19 @@ def test_review_candidate_can_be_approved_without_manual_link():
 
     assert 'class="secondary candidate-resolve"' in script
     assert "candidateButton.dataset.url" in script
+    assert "/api/candidates/preview" in script
+    assert "candidate-photo" in script
     assert 'class="primary manual-resolve"' in script
     assert "review.manual_summary" in script
 
+
+def test_configuration_ui_contains_directory_browser():
+    package = files("artist_photo_manager")
+    script = package.joinpath("static", "configuration.js").read_text(encoding="utf-8")
+    template = package.joinpath("templates", "_directory_browser.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "/api/setup/directory-browse" in script
+    assert "select-directory" in script
+    assert 'id="directory-browser"' in template
