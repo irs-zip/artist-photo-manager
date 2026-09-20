@@ -23,6 +23,8 @@ MIN_DOWNLOAD = 1024
 MIN_DIMENSION = 300
 GENERIC_NAMES = {"various artists", "unknown artist"}
 LASTFM_PLACEHOLDER_IDS = {"2a96cbd8b46e442fc41c2b86b821562f"}
+HTML_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+JSON_ACCEPT = "application/json,text/plain;q=0.9,*/*;q=0.1"
 
 
 class SearchParser(HTMLParser):
@@ -164,7 +166,16 @@ class LastFmClient:
         for attempt in range(attempts):
             try:
                 language = "pt-BR,pt;q=0.9,en;q=0.8" if self.locale == "pt-BR" else "en"
-                request = Request(url, headers={"User-Agent": USER_AGENT, "Accept-Language": language})
+                hostname = (urlparse(url).hostname or "").casefold()
+                accept = JSON_ACCEPT if hostname == "ws.audioscrobbler.com" else HTML_ACCEPT
+                request = Request(
+                    url,
+                    headers={
+                        "User-Agent": USER_AGENT,
+                        "Accept": accept,
+                        "Accept-Language": language,
+                    },
+                )
                 with urlopen(request, timeout=25) as response:
                     body = response.read(MAX_DOWNLOAD + 1)
                     if len(body) > MAX_DOWNLOAD:
@@ -227,8 +238,15 @@ class LastFmClient:
         body, _, final_url = self.fetch(url)
         if (urlparse(final_url).hostname or "").casefold() not in {"last.fm", "www.last.fm"}:
             raise ValueError(translate(self.locale, "error.redirect_domain"))
+        source = body.decode("utf-8", "replace")
+        folded_source = source.casefold()
+        if "<title>client challenge</title>" in folded_source or (
+            "javascript is disabled in your browser" in folded_source
+            and "a required part of this site couldn’t load" in folded_source
+        ):
+            raise RuntimeError(translate(self.locale, "error.lastfm_challenge"))
         parser = MetaParser()
-        parser.feed(body.decode("utf-8", "replace"))
+        parser.feed(source)
         name = re.sub(
             r"\s+music, videos, stats, and photos\s*\|\s*Last\.fm$",
             "",

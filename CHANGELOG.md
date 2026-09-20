@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 - Unreleased
+
+- Request explicit HTML responses from Last.fm artist pages instead of receiving its JavaScript-only client challenge.
+- Report browser verification responses separately from unknown artists.
+
 ## 0.1.1 - Unreleased
 
 - Review candidates can be approved directly without copying or typing their Last.fm URL.

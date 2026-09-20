@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "artist-photo-manager"
-version = "0.1.1"
+version = "0.1.2"
 description = "Review and download artist.jpg images for self-hosted music libraries."
 readme = "README.md"
 requires-python = ">=3.11"
