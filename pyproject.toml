@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.27"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "artist-photo-manager"
@@ -29,8 +29,11 @@ dev = [
 [project.scripts]
 artist-photo-manager = "artist_photo_manager.main:run"
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/artist_photo_manager"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+artist_photo_manager = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

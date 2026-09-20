@@ -72,6 +72,52 @@ def test_first_run_configures_library_and_opens_settings(tmp_path: Path):
         assert settings.status_code == 200
         assert str(music) in settings.text
 
+    restarted = create_app(bootstrap)
+    with TestClient(restarted) as client:
+        login_page = client.get("/login")
+        csrf = csrf_from(login_page.text)
+        login = client.post(
+            "/login",
+            data={
+                "csrf": csrf,
+                "username": "admin",
+                "password": "a-strong-password",
+            },
+            follow_redirects=False,
+        )
+        assert login.status_code == 303
+        assert login.headers["location"] == "/"
+        status = client.get("/api/status")
+        assert status.status_code == 200
+        assert status.json()["root"] == str(music.resolve())
+
+
+def test_language_can_be_changed_before_login(tmp_path: Path):
+    data = tmp_path / "config"
+    data.mkdir()
+    app = create_app(
+        BootstrapSettings(
+            data_dir=data,
+            base_path="",
+            allowed_hosts=("testserver",),
+            secure_cookies=False,
+        )
+    )
+    with TestClient(app) as client:
+        page = client.get("/setup", headers={"Accept-Language": "en"})
+        assert "Set up Artist Photos" in page.text
+        response = client.post(
+            "/locale",
+            data={
+                "csrf": csrf_from(page.text),
+                "locale": "pt-BR",
+                "next_path": "/setup",
+            },
+            follow_redirects=True,
+        )
+        assert response.status_code == 200
+        assert "Configurar Fotos de artistas" in response.text
+
 
 def test_setup_api_rejects_wrong_token(tmp_path: Path):
     data = tmp_path / "config"
