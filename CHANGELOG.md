@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - Unreleased
+
+- Review candidates can be approved directly without copying or typing their Last.fm URL.
+- The manual Last.fm link is now an alternative shown only when no candidate is correct.
+
 ## 0.1.0 - Unreleased
 
 - Standalone FastAPI application extracted from Automation Hub.

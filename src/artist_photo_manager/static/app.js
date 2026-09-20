@@ -125,16 +125,26 @@ function renderReport() {
     const photo = item.image_url
       ? `<img class="photo" src="${base}/api/image?url=${encodeURIComponent(item.image_url)}" alt="${escapeHtml(tr("report.preview", { name: match.name || item.folder }))}" loading="lazy">`
       : '<div class="photo placeholder" aria-hidden="true">?</div>';
-    const candidates = (item.candidates || []).map((candidate) => `<option value="${escapeHtml(candidate.url)}">${escapeHtml(candidate.name)}</option>`).join("");
+    const candidates = (item.candidates || []).map((candidate) => `<div class="candidate-option">
+      <div class="candidate-copy"><strong>${escapeHtml(candidate.name)}</strong><a href="${escapeHtml(candidate.url)}" target="_blank" rel="noreferrer">${tr("review.view_lastfm")} ↗</a></div>
+      <button type="button" class="secondary candidate-resolve" data-url="${escapeHtml(candidate.url)}">${tr("review.approve_candidate")}</button>
+    </div>`).join("");
     const readyLabel = selectedManually ? tr("status.ready_reviewed") : tr("status.ready_automatic");
     const stateControl = item.status === "review"
       ? `<button type="button" class="state review review-toggle" aria-expanded="false">${tr("workflow.review")} <span aria-hidden="true">⌄</span></button>`
       : `<span class="state ${escapeHtml(item.status)}">${escapeHtml(item.status === "ready" ? readyLabel : labels[item.status] || item.status)}</span>`;
-    const candidateField = candidates ? `<label><span>${tr("review.found")}</span><select class="candidate"><option value="">${tr("review.select")}</option>${candidates}</select></label><span class="or">${tr("review.or")}</span>` : "";
+    const candidateField = candidates
+      ? `<div class="candidate-section"><span class="review-label">${tr("review.found")}</span><div class="candidate-list">${candidates}</div></div>`
+      : `<p class="no-candidates">${tr("review.no_candidates")}</p>`;
     const review = item.status === "review" ? `<div class="review-panel" hidden>
-      <p>${tr("review.instructions")}</p>${candidateField}
-      <label><span>${tr("review.link")}</span><input class="link" type="url" inputmode="url" autocomplete="off" placeholder="https://www.last.fm/music/..." maxlength="1000"></label>
-      <div class="review-actions"><button type="button" class="primary resolve">${tr("review.use")}</button><small>${tr("review.validation_help")}</small></div>
+      <p>${candidates ? tr("review.instructions") : tr("review.manual_instructions")}</p>${candidateField}
+      <details class="manual-review"${candidates ? "" : " open"}>
+        <summary>${tr("review.manual_summary")}</summary>
+        <div class="manual-fields">
+          <label><span>${tr("review.link")}</span><input class="link" type="url" inputmode="url" autocomplete="off" placeholder="https://www.last.fm/music/..." maxlength="1000"></label>
+          <div class="review-actions"><button type="button" class="primary manual-resolve">${tr("review.validate_manual")}</button><small>${tr("review.validation_help")}</small></div>
+        </div>
+      </details>
     </div>` : "";
     const readyNote = item.status === "ready" ? `<p class="ready-note"><span aria-hidden="true">✓</span>${selectedManually ? tr("review.manual_ready") : tr("review.auto_ready")}</p>` : "";
     return `<article class="card" data-folder="${escapeHtml(item.folder)}">${photo}<div class="body">
@@ -146,12 +156,18 @@ function renderReport() {
   refreshActions();
 }
 
-document.querySelector("#results")?.addEventListener("change", (event) => {
-  const select = event.target.closest(".candidate");
-  if (!select) return;
-  const input = select.closest(".review-panel")?.querySelector(".link");
-  if (input && select.value) input.value = select.value;
-});
+async function resolveReview(card, button, url) {
+  const originalLabel = button.textContent;
+  button.disabled = true; button.textContent = tr("review.validating");
+  try {
+    const resolved = await api(`${base}/api/resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: card.dataset.folder, url }) });
+    const index = state.report.items.findIndex((item) => item.folder === card.dataset.folder);
+    state.report.items[index] = { ...state.report.items[index], ...resolved };
+    state.overrides.set(card.dataset.folder, url); renderReport();
+  } catch (error) {
+    window.alert(error.message); button.disabled = false; button.textContent = originalLabel;
+  }
+}
 
 document.querySelector("#results")?.addEventListener("click", async (event) => {
   const toggle = event.target.closest(".review-toggle");
@@ -160,23 +176,21 @@ document.querySelector("#results")?.addEventListener("click", async (event) => {
     if (!panel) return;
     const willOpen = panel.hidden; panel.hidden = !willOpen;
     toggle.setAttribute("aria-expanded", String(willOpen));
-    if (willOpen) panel.querySelector(".link")?.focus();
+    if (willOpen) panel.querySelector(".candidate-resolve, .link")?.focus();
     return;
   }
-  const button = event.target.closest(".resolve");
+  const candidateButton = event.target.closest(".candidate-resolve");
+  if (candidateButton) {
+    const card = candidateButton.closest(".card");
+    await resolveReview(card, candidateButton, candidateButton.dataset.url);
+    return;
+  }
+  const button = event.target.closest(".manual-resolve");
   if (!button) return;
   const card = button.closest(".card");
   const url = card.querySelector(".link").value.trim();
   if (!url) { window.alert(tr("review.link_required")); return; }
-  button.disabled = true; button.textContent = tr("review.validating");
-  try {
-    const resolved = await api(`${base}/api/resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: card.dataset.folder, url }) });
-    const index = state.report.items.findIndex((item) => item.folder === card.dataset.folder);
-    state.report.items[index] = { ...state.report.items[index], ...resolved };
-    state.overrides.set(card.dataset.folder, url); renderReport();
-  } catch (error) {
-    window.alert(error.message); button.disabled = false; button.textContent = tr("review.validate");
-  }
+  await resolveReview(card, button, url);
 });
 
 document.querySelector("#guidance")?.addEventListener("click", (event) => {
