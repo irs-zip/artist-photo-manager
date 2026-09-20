@@ -19,14 +19,24 @@ English and Brazilian Portuguese.
 ## Quick start with Docker Compose
 
 1. Copy `.env.example` to `.env`.
-2. Set `MUSIC_PATH`, `APM_UID` and `APM_GID` for your host.
-3. Run `docker compose up -d`.
-4. Read the one-time setup token with `docker compose logs artist-photo-manager`.
-5. Open `http://localhost:8000/setup` and complete the web setup.
+2. Set `MUSIC_PATH`, `APM_UID` and `APM_GID` for your host (`id -u` and `id -g`).
+3. Create `config` and make it writable by that UID/GID.
+4. Run `docker compose up -d`.
+5. Read the one-time setup token with `docker compose logs artist-photo-manager`.
+6. Open `http://localhost:8000/setup` and complete the web setup.
 
 The host directory in `MUSIC_PATH` is mounted at `/music` by the example Compose file. Enter
 `/music` in the setup screen. The application validates the effective permissions of its own
 process; it does not change host ownership or ACLs.
+
+Example preparation on Linux:
+
+```bash
+cp .env.example .env
+mkdir -p config
+sudo chown "$(id -u):$(id -g)" config
+docker compose up -d
+```
 
 ## Last.fm
 

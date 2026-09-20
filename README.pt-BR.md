@@ -19,14 +19,24 @@ aplicativo oferece inglês e português do Brasil.
 ## Início rápido com Docker Compose
 
 1. Copie `.env.example` para `.env`.
-2. Configure `MUSIC_PATH`, `APM_UID` e `APM_GID` conforme o host.
-3. Execute `docker compose up -d`.
-4. Consulte o token inicial com `docker compose logs artist-photo-manager`.
-5. Abra `http://localhost:8000/setup` e conclua a configuração.
+2. Configure `MUSIC_PATH`, `APM_UID` e `APM_GID` conforme o host (`id -u` e `id -g`).
+3. Crie `config` e permita a gravação pelo UID/GID escolhido.
+4. Execute `docker compose up -d`.
+5. Consulte o token inicial com `docker compose logs artist-photo-manager`.
+6. Abra `http://localhost:8000/setup` e conclua a configuração.
 
 O diretório indicado em `MUSIC_PATH` será montado como `/music`. Informe `/music` na interface.
 O diagnóstico usa as permissões efetivas do processo e não altera proprietário, grupos ou ACLs
 do host.
+
+Exemplo de preparação no Linux:
+
+```bash
+cp .env.example .env
+mkdir -p config
+sudo chown "$(id -u):$(id -g)" config
+docker compose up -d
+```
 
 ## Last.fm
 
@@ -40,4 +50,3 @@ Cada usuário é responsável por observar os termos do Last.fm e os direitos ap
 
 Consulte também a [instalação em Debian e LXC](docs/debian-lxc.md) e a
 [configuração inicial](docs/configuration.md).
-
