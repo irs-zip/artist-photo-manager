@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t('setup.title') }}</title>
+    <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+    <script defer src="{{ base }}/static/configuration.js?v={{ version }}"></script>
+  </head>
+  <body>
+    <header class="standalone-topbar">
+      <span class="mini-brand">♪ {{ t('app.name') }}</span>
+      {% set next_path = '/setup' %}{% include '_language.html' %}
+    </header>
+    <main class="setup-shell configuration" data-base="{{ base }}" data-csrf="{{ csrf }}" data-mode="setup">
+      <section class="setup-heading">
+        <p class="eyebrow">{{ t('app.name') }}</p>
+        <h1>{{ t('setup.title') }}</h1>
+        <p>{{ t('setup.subtitle') }}</p>
+      </section>
+      {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+      <form method="post" action="{{ base }}/setup" class="setup-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="locale" value="{{ locale }}">
+        <section class="setup-section">
+          <div class="section-number">1</div>
+          <div>
+            <h2>{{ t('setup.token') }}</h2>
+            <p>{{ t('setup.token_help') }}</p>
+            <label>{{ t('setup.token') }}<input id="setup-token" type="password" name="setup_token" autocomplete="off" required></label>
+          </div>
+        </section>
+        <section class="setup-section">
+          <div class="section-number">2</div>
+          <div>
+            <h2>{{ t('setup.account') }}</h2>
+            <div class="field-grid">
+              <label>{{ t('login.username') }}<input name="username" value="{{ values.username }}" autocomplete="username" minlength="3" required></label>
+              <span></span>
+              <label>{{ t('login.password') }}<input type="password" name="password" autocomplete="new-password" minlength="12" required></label>
+              <label>{{ t('setup.password_confirm') }}<input type="password" name="password_confirm" autocomplete="new-password" minlength="12" required></label>
+            </div>
+          </div>
+        </section>
+        <section class="setup-section">
+          <div class="section-number">3</div>
+          <div>
+            <h2>{{ t('setup.library') }}</h2>
+            <p>{{ t('setup.library_help') }}</p>
+            <div class="test-row">
+              <label>{{ t('setup.library') }}<input id="music-root" name="music_root" value="{{ values.music_root }}" required></label>
+              <button id="test-directory" type="button" class="secondary">{{ t('setup.test_directory') }}</button>
+            </div>
+            <div id="directory-result" class="test-result" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <section class="setup-section">
+          <div class="section-number">4</div>
+          <div>
+            <h2>{{ t('setup.lastfm') }}</h2>
+            <p>{{ t('setup.lastfm_help') }}</p>
+            <p><a href="{{ lastfm_account_url }}" target="_blank" rel="noreferrer">{{ t('setup.create_key') }} ↗</a></p>
+            <div class="test-row">
+              <label>{{ t('setup.api_key') }}<input id="api-key" type="password" name="api_key" value="{{ values.api_key }}" autocomplete="off"></label>
+              <button id="test-api-key" type="button" class="secondary">{{ t('setup.test_key') }}</button>
+            </div>
+            <div id="api-key-result" class="test-result" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <button type="submit" class="primary setup-submit">{{ t('setup.finish') }}</button>
+      </form>
+    </main>
+  </body>
+</html>
+

@@ -1,0 +1,23 @@
+services:
+  artist-photo-manager:
+    build: .
+    image: artist-photo-manager:local
+    container_name: artist-photo-manager
+    restart: unless-stopped
+    user: "${APM_UID:-1000}:${APM_GID:-1000}"
+    ports:
+      - "${APM_PORT:-8000}:8000"
+    environment:
+      APM_DATA_DIR: /config
+      APM_HOST: 0.0.0.0
+      APM_PORT: 8000
+      APM_ALLOWED_HOSTS: "*"
+      APM_SECURE_COOKIES: "false"
+    volumes:
+      - ./config:/config
+      - ${MUSIC_PATH:-./music}:/music
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+

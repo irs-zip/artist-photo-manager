@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t('login.title') }} · {{ t('app.name') }}</title>
+    <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+  </head>
+  <body class="login-page">
+    <header class="standalone-topbar">
+      <span class="mini-brand">♪ {{ t('app.name') }}</span>
+      {% set next_path = '/login' %}{% include '_language.html' %}
+    </header>
+    <main class="login-card">
+      <div class="brand-mark" aria-hidden="true">♪</div>
+      <p class="eyebrow">{{ t('app.name') }}</p>
+      <h1>{{ t('login.title') }}</h1>
+      <p class="muted">{{ t('app.tagline') }}</p>
+      {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+      <form method="post" action="{{ base }}/login" class="stack">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>{{ t('login.username') }}<input name="username" autocomplete="username" required autofocus></label>
+        <label>{{ t('login.password') }}<input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">{{ t('login.submit') }}</button>
+      </form>
+    </main>
+  </body>
+</html>
+

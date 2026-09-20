@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t('settings.title') }} · {{ t('app.name') }}</title>
+    <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+    <script defer src="{{ base }}/static/configuration.js?v={{ version }}"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="back" href="{{ base }}/">← {{ t('common.back') }}</a>
+      <div class="top-actions">
+        {% set next_path = '/settings' %}{% include '_language.html' %}
+        <span>{{ username }}</span>
+        <form action="{{ base }}/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">{{ t('nav.logout') }}</button></form>
+      </div>
+    </header>
+    <main class="setup-shell configuration" data-base="{{ base }}" data-csrf="{{ csrf }}" data-mode="settings">
+      <section class="setup-heading">
+        <p class="eyebrow">{{ t('app.name') }}</p>
+        <h1>{{ t('settings.title') }}</h1>
+        <p>{{ t('settings.subtitle') }}</p>
+      </section>
+      {% if saved %}<div class="alert success">{{ t('settings.saved') }}</div>{% endif %}
+      {% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+      <form method="post" action="{{ base }}/settings" class="setup-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="locale" value="{{ locale }}">
+        <section class="setup-section">
+          <div class="section-number">1</div>
+          <div>
+            <h2>{{ t('setup.library') }}</h2>
+            <p>{{ t('setup.library_help') }}</p>
+            <div class="test-row">
+              <label>{{ t('setup.library') }}<input id="music-root" name="music_root" value="{{ music_root }}" required></label>
+              <button id="test-directory" type="button" class="secondary">{{ t('setup.test_directory') }}</button>
+            </div>
+            <div id="directory-result" class="test-result" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <section class="setup-section">
+          <div class="section-number">2</div>
+          <div>
+            <h2>{{ t('setup.lastfm') }}</h2>
+            <p>{{ t('setup.lastfm_help') }}</p>
+            {% if has_api_key %}<p class="saved-secret">✓ {{ t('settings.key_saved') }}</p>{% endif %}
+            <p><a href="{{ lastfm_account_url }}" target="_blank" rel="noreferrer">{{ t('setup.create_key') }} ↗</a></p>
+            <div class="test-row">
+              <label>{{ t('setup.api_key') }}<input id="api-key" type="password" name="api_key" autocomplete="new-password"></label>
+              <button id="test-api-key" type="button" class="secondary">{{ t('setup.test_key') }}</button>
+            </div>
+            {% if has_api_key %}<label class="check-label"><input type="checkbox" name="remove_api_key" value="true"> {{ t('settings.remove_key') }}</label>{% endif %}
+            <div id="api-key-result" class="test-result" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <button type="submit" class="primary setup-submit">{{ t('settings.save') }}</button>
+      </form>
+    </main>
+  </body>
+</html>
+

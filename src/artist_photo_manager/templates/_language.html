@@ -1,0 +1,13 @@
+<form class="language-form" action="{{ base }}/locale" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="next_path" value="{{ next_path }}">
+  <label>
+    <span class="sr-only">{{ t('language.label') }}</span>
+    <select name="locale" aria-label="{{ t('language.label') }}" class="language-select">
+      {% for code, label in supported_locales %}
+      <option value="{{ code }}"{% if code == locale %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</form>
+<script defer src="{{ base }}/static/language.js?v={{ version }}"></script>

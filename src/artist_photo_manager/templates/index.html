@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{ locale }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t('app.name') }}</title>
+    <link rel="stylesheet" href="{{ base }}/static/app.css?v={{ version }}">
+    <script defer src="{{ base }}/static/app.js?v={{ version }}"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <span class="mini-brand">♪ {{ t('app.name') }}</span>
+      <div class="top-actions">
+        {% set next_path = '/' %}{% include '_language.html' %}
+        <a class="ghost-link" href="{{ base }}/settings">{{ t('nav.settings') }}</a>
+        <span>{{ username }}</span>
+        <form action="{{ base }}/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="ghost">{{ t('nav.logout') }}</button></form>
+      </div>
+    </header>
+    <main class="workspace" data-csrf="{{ csrf }}" data-base="{{ base }}" data-image-filename="{{ image_filename }}">
+      <section class="intro">
+        <div><p class="eyebrow">{{ t('home.eyebrow') }}</p><h1>{{ t('home.title') }}</h1><p>{{ t('home.subtitle') }}</p></div>
+        <span id="access" class="chip">{{ t('home.checking') }}</span>
+      </section>
+      <section class="workflow" aria-label="Workflow">
+        <div class="workflow-step"><span>1</span><div><strong data-i18n="workflow.analyze"></strong><small data-i18n="workflow.analyze_help"></small></div></div>
+        <div class="workflow-line" aria-hidden="true"></div>
+        <div class="workflow-step"><span>2</span><div><strong data-i18n="workflow.review"></strong><small data-i18n="workflow.review_help"></small></div></div>
+        <div class="workflow-line" aria-hidden="true"></div>
+        <div class="workflow-step"><span>3</span><div><strong data-i18n="workflow.download"></strong><small data-i18n="workflow.download_help"></small></div></div>
+      </section>
+      <section class="overview">
+        <div><span>{{ t('home.library') }}</span><strong id="root">—</strong></div>
+        <div><span>{{ t('home.folders') }}</span><strong id="artist-count">—</strong></div>
+        <div><span>{{ t('home.with_image') }}</span><strong id="image-count">—</strong></div>
+      </section>
+      <section class="actions">
+        <div class="action-buttons">
+          <button id="scan" type="button" class="primary">{{ t('home.scan') }}</button>
+          <button id="apply" type="button" class="secondary" disabled>{{ t('home.download') }}</button>
+        </div>
+        <p id="download-help" class="action-help" data-i18n="action.analysis_safe"></p>
+        <span id="status" aria-live="polite"></span>
+      </section>
+      <section id="guidance" class="guidance" aria-live="polite" hidden></section>
+      <section id="summary" class="summary" hidden></section>
+      <section id="results" class="results" aria-live="polite"><div class="empty">{{ t('home.initial') }}</div></section>
+    </main>
+    <footer>{{ t('home.footer', version=version) }}</footer>
+  </body>
+</html>
