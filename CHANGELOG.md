@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 - Unreleased
+
+- Allow a reviewed artist to use a manually uploaded JPEG instead of a Last.fm match.
+- Validate uploaded photos before queueing them and preserve the non-overwrite guarantee.
+
 ## 0.2.0 - Unreleased
 
 - Add a protected, read-only server directory browser to setup and settings.

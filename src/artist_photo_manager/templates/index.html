@@ -46,6 +46,38 @@
       <section id="summary" class="summary" hidden></section>
       <section id="results" class="results" aria-live="polite"><div class="empty">{{ t('home.initial') }}</div></section>
     </main>
+    <dialog id="photo-upload-dialog" class="photo-upload-dialog" aria-labelledby="photo-upload-title">
+      <form id="photo-upload-form">
+        <header class="upload-header">
+          <div><p class="eyebrow">{{ t('upload.eyebrow') }}</p><h2 id="photo-upload-title">{{ t('upload.title') }}</h2></div>
+          <button type="button" class="icon-button upload-close" aria-label="{{ t('upload.close') }}">×</button>
+        </header>
+        <p class="upload-intro">{{ t('upload.intro') }} <strong id="upload-artist-name"></strong></p>
+        <section class="upload-requirements" aria-labelledby="upload-requirements-title">
+          <strong id="upload-requirements-title">{{ t('upload.requirements') }}</strong>
+          <ul>
+            <li>{{ t('upload.requirement_format') }}</li>
+            <li>{{ t('upload.requirement_size') }}</li>
+            <li>{{ t('upload.requirement_dimensions') }}</li>
+            <li>{{ t('upload.requirement_safe') }}</li>
+          </ul>
+        </section>
+        <label class="upload-picker" for="photo-file">
+          <span>{{ t('upload.choose') }}</span>
+          <small>{{ t('upload.choose_help') }}</small>
+          <input id="photo-file" name="photo" type="file" accept="image/jpeg,.jpg,.jpeg" required>
+        </label>
+        <div id="upload-preview" class="upload-preview" hidden>
+          <img alt="{{ t('upload.preview_alt') }}">
+          <div><strong id="upload-filename"></strong><small id="upload-file-details"></small></div>
+        </div>
+        <p id="upload-error" class="upload-error" role="alert" hidden></p>
+        <footer class="upload-actions">
+          <button type="button" class="secondary upload-close">{{ t('upload.cancel') }}</button>
+          <button id="upload-submit" type="submit" class="primary">{{ t('upload.use_photo') }}</button>
+        </footer>
+      </form>
+    </dialog>
     <footer>{{ t('home.footer', version=version) }}</footer>
   </body>
 </html>

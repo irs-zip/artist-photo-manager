@@ -129,6 +129,19 @@ def jpeg_dimensions(data: bytes, locale: str = "en") -> tuple[int, int]:
     raise ValueError(translate(locale, "error.jpeg_dimensions"))
 
 
+def validate_jpeg_data(data: bytes, locale: str = "en") -> tuple[int, int]:
+    if len(data) < MIN_DOWNLOAD:
+        raise ValueError(translate(locale, "error.image_too_small_bytes"))
+    if len(data) > MAX_DOWNLOAD:
+        raise ValueError(translate(locale, "error.response_too_large"))
+    width, height = jpeg_dimensions(data, locale)
+    if width < MIN_DIMENSION or height < MIN_DIMENSION:
+        raise ValueError(
+            translate(locale, "error.image_dimensions", width=width, height=height)
+        )
+    return width, height
+
+
 def existing_artist_image(folder: Path, filename: str = "artist.jpg") -> Path | None:
     for child in folder.iterdir():
         if child.is_file() and child.name.casefold() == filename.casefold():
@@ -263,17 +276,11 @@ class LastFmClient:
         if not usable_image_url(url):
             raise ValueError(translate(self.locale, "error.image_url"))
         data, content_type, _ = self.fetch(url)
-        if len(data) < MIN_DOWNLOAD:
-            raise ValueError(translate(self.locale, "error.image_too_small_bytes"))
         if content_type not in {"image/jpeg", "image/jpg", "application/octet-stream"}:
             raise ValueError(
                 translate(self.locale, "error.image_type", detail=content_type)
             )
-        width, height = jpeg_dimensions(data, self.locale)
-        if width < MIN_DIMENSION or height < MIN_DIMENSION:
-            raise ValueError(
-                translate(self.locale, "error.image_dimensions", width=width, height=height)
-            )
+        width, height = validate_jpeg_data(data, self.locale)
         return data, width, height
 
     def inspect_artist(self, folder: Path, image_filename: str = "artist.jpg") -> dict[str, object]:

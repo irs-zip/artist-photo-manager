@@ -62,6 +62,10 @@ class AppSettings:
     def logs_dir(self) -> Path:
         return self.data_dir / "logs"
 
+    @property
+    def uploads_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
 
 class ConfigStore:
     def __init__(self, bootstrap: BootstrapSettings):
@@ -168,4 +172,3 @@ class ConfigStore:
         if lastfm_api_key is not None:
             value["lastfm_api_key"] = lastfm_api_key.strip()
         self._atomic_json(self.config_path, value)
-

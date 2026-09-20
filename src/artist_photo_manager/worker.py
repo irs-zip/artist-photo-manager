@@ -9,6 +9,7 @@ from pathlib import Path
 from .config import AppSettings
 from .core import LastFmClient, existing_artist_image, read_report, write_exclusive, write_report
 from .store import JobStore, utc_now
+from .uploads import delete_staged_upload, load_staged_upload
 
 
 class Worker:
@@ -109,6 +110,9 @@ class Worker:
         overrides = job["payload"].get("overrides") or {}
         if not isinstance(overrides, dict):
             raise TypeError("Invalid manual selections")
+        uploads = job["payload"].get("uploads") or {}
+        if not isinstance(uploads, dict):
+            raise TypeError("Invalid uploaded photo selections")
         source_items = report["items"]
         if not isinstance(source_items, list):
             raise TypeError("Invalid report")
@@ -123,7 +127,34 @@ class Worker:
             elif existing := existing_artist_image(folder, self.settings.image_filename):
                 result = {**item, "status": "ignored_existing", "existing_image": str(existing)}
             else:
-                if supplied_url := overrides.get(folder_name):
+                uploaded_data: bytes | None = None
+                upload_token = str(uploads.get(folder_name, ""))
+                if upload_token:
+                    try:
+                        uploaded_data, metadata = load_staged_upload(
+                            self.settings.data_dir,
+                            upload_token,
+                            locale=self.settings.locale,
+                            scan_job_id=scan_job_id,
+                            folder=folder_name,
+                        )
+                        item = {
+                            **item,
+                            "status": "ready",
+                            "match": {
+                                "name": folder_name,
+                                "selected_manually": True,
+                                "uploaded_manually": True,
+                            },
+                            "width": metadata["width"],
+                            "height": metadata["height"],
+                        }
+                        item.pop("reason", None)
+                        item.pop("error", None)
+                        item.pop("image_url", None)
+                    except (OSError, ValueError) as error:
+                        item = {**item, "status": "review", "reason": str(error)}
+                elif supplied_url := overrides.get(folder_name):
                     try:
                         item = self.client.resolve_manual(item, str(supplied_url))
                     except ValueError as error:
@@ -132,13 +163,22 @@ class Worker:
                     result = item
                 else:
                     try:
-                        data, width, height = self.client.validated_image(str(item["image_url"]))
+                        if uploaded_data is not None:
+                            data = uploaded_data
+                            width = int(item["width"])
+                            height = int(item["height"])
+                        else:
+                            data, width, height = self.client.validated_image(
+                                str(item["image_url"])
+                            )
                         target = folder / self.settings.image_filename
                         write_exclusive(target, data)
                         result = {
                             **item, "status": "downloaded", "target": str(target),
                             "width": width, "height": height, "bytes": len(data),
                         }
+                        if uploaded_data is not None:
+                            result["local_photo"] = True
                     except FileExistsError:
                         result = {
                             **item,
@@ -147,6 +187,11 @@ class Worker:
                         }
                     except ValueError as error:
                         result = {**item, "status": "review", "reason": str(error)}
+                if upload_token and result.get("status") in {
+                    "downloaded",
+                    "ignored_existing",
+                }:
+                    delete_staged_upload(self.settings.data_dir, upload_token)
             results.append(result)
             self.store.update(
                 job["id"], progress=10 + round(index / max(len(source_items), 1) * 80),

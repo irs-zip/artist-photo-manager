@@ -12,6 +12,17 @@ def test_review_candidate_can_be_approved_without_manual_link():
     assert "candidate-photo" in script
     assert 'class="primary manual-resolve"' in script
     assert "review.manual_summary" in script
+    assert 'class="secondary upload-open"' in script
+    assert "/api/uploads" in script
+    assert "state.uploads" in script
+
+    template = (
+        files("artist_photo_manager").joinpath("templates", "index.html").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert 'id="photo-upload-dialog"' in template
+    assert 'accept="image/jpeg,.jpg,.jpeg"' in template
 
 
 def test_configuration_ui_contains_directory_browser():

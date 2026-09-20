@@ -2,7 +2,8 @@ const workspace = document.querySelector(".workspace");
 const csrf = workspace?.dataset.csrf || "";
 const base = workspace?.dataset.base || "";
 const imageFilename = workspace?.dataset.imageFilename || "artist.jpg";
-const state = { scanId: null, report: null, available: false, writable: false, overrides: new Map(), messages: {} };
+const state = { scanId: null, report: null, available: false, writable: false, overrides: new Map(), uploads: new Map(), messages: {} };
+let uploadPreviewUrl = "";
 
 function tr(key, values = {}) {
   let message = state.messages[key] || key;
@@ -122,8 +123,16 @@ function renderReport() {
   results.innerHTML = visible.map((item) => {
     const match = item.match || {};
     const selectedManually = Boolean(match.selected_manually);
-    const photo = item.image_url
-      ? `<img class="photo" src="${base}/api/image?url=${encodeURIComponent(item.image_url)}" alt="${escapeHtml(tr("report.preview", { name: match.name || item.folder }))}" loading="lazy">`
+    const selectedUpload = Boolean(match.uploaded_manually);
+    const photoSource = item.upload_token
+      ? `${base}/api/uploads/${encodeURIComponent(item.upload_token)}`
+      : item.local_photo
+        ? `${base}/api/library-photo?folder=${encodeURIComponent(item.folder)}`
+        : item.image_url
+          ? `${base}/api/image?url=${encodeURIComponent(item.image_url)}`
+          : "";
+    const photo = photoSource
+      ? `<img class="photo" src="${photoSource}" alt="${escapeHtml(tr("report.preview", { name: match.name || item.folder }))}" loading="lazy">`
       : '<div class="photo placeholder" aria-hidden="true">?</div>';
     const candidates = (item.candidates || []).map((candidate) => `<div class="candidate-option">
       <div class="candidate-photo loading" data-candidate-photo><span aria-hidden="true">…</span></div>
@@ -146,11 +155,13 @@ function renderReport() {
           <div class="review-actions"><button type="button" class="primary manual-resolve">${tr("review.validate_manual")}</button><small>${tr("review.validation_help")}</small></div>
         </div>
       </details>
+      <div class="upload-choice"><span>${tr("upload.or")}</span><button type="button" class="secondary upload-open">${tr("upload.open")}</button><small>${tr("upload.card_help")}</small></div>
     </div>` : "";
-    const readyNote = item.status === "ready" ? `<p class="ready-note"><span aria-hidden="true">✓</span>${selectedManually ? tr("review.manual_ready") : tr("review.auto_ready")}</p>` : "";
+    const readyMessage = selectedUpload ? tr("upload.ready") : selectedManually ? tr("review.manual_ready") : tr("review.auto_ready");
+    const readyNote = item.status === "ready" ? `<p class="ready-note"><span aria-hidden="true">✓</span>${readyMessage}</p>` : "";
     return `<article class="card" data-folder="${escapeHtml(item.folder)}">${photo}<div class="body">
       <div class="heading"><h2>${escapeHtml(item.folder)}</h2>${stateControl}</div>
-      ${match.name ? `<p class="match">Last.fm: <a href="${escapeHtml(match.url)}" target="_blank" rel="noreferrer">${escapeHtml(match.name)}</a></p>` : ""}
+      ${match.name && match.url ? `<p class="match">Last.fm: <a href="${escapeHtml(match.url)}" target="_blank" rel="noreferrer">${escapeHtml(match.name)}</a></p>` : ""}
       ${readyNote}${item.reason || item.error ? `<p class="reason">${escapeHtml(item.reason || item.error)}</p>` : ""}${review}
     </div></article>`;
   }).join("");
@@ -207,6 +218,26 @@ async function loadCandidatePreviews(panel) {
   }
 }
 
+function closeUploadDialog() {
+  const dialog = document.querySelector("#photo-upload-dialog");
+  if (uploadPreviewUrl) URL.revokeObjectURL(uploadPreviewUrl);
+  uploadPreviewUrl = "";
+  dialog?.close();
+}
+
+function openUploadDialog(card) {
+  const dialog = document.querySelector("#photo-upload-dialog");
+  const form = document.querySelector("#photo-upload-form");
+  form.reset();
+  form.dataset.folder = card.dataset.folder;
+  document.querySelector("#upload-artist-name").textContent = card.dataset.folder;
+  document.querySelector("#upload-preview").hidden = true;
+  document.querySelector("#upload-error").hidden = true;
+  document.querySelector("#upload-submit").disabled = false;
+  dialog.showModal();
+  document.querySelector("#photo-file").focus();
+}
+
 document.querySelector("#results")?.addEventListener("click", async (event) => {
   const toggle = event.target.closest(".review-toggle");
   if (toggle) {
@@ -226,6 +257,11 @@ document.querySelector("#results")?.addEventListener("click", async (event) => {
     await resolveReview(card, candidateButton, candidateButton.dataset.url);
     return;
   }
+  const uploadButton = event.target.closest(".upload-open");
+  if (uploadButton) {
+    openUploadDialog(uploadButton.closest(".card"));
+    return;
+  }
   const button = event.target.closest(".manual-resolve");
   if (!button) return;
   const card = button.closest(".card");
@@ -234,13 +270,62 @@ document.querySelector("#results")?.addEventListener("click", async (event) => {
   await resolveReview(card, button, url);
 });
 
+document.querySelectorAll(".upload-close").forEach((button) => button.addEventListener("click", closeUploadDialog));
+
+document.querySelector("#photo-upload-dialog")?.addEventListener("click", (event) => {
+  if (event.target === event.currentTarget) closeUploadDialog();
+});
+
+document.querySelector("#photo-file")?.addEventListener("change", (event) => {
+  const file = event.target.files?.[0];
+  const preview = document.querySelector("#upload-preview");
+  const error = document.querySelector("#upload-error");
+  if (uploadPreviewUrl) URL.revokeObjectURL(uploadPreviewUrl);
+  uploadPreviewUrl = ""; error.hidden = true;
+  if (!file) { preview.hidden = true; return; }
+  if (!(["image/jpeg", "image/jpg", "image/pjpeg"].includes(file.type)) || file.size > 20 * 1024 * 1024) {
+    preview.hidden = true; error.textContent = file.size > 20 * 1024 * 1024 ? tr("upload.too_large") : tr("upload.jpeg_only"); error.hidden = false; return;
+  }
+  uploadPreviewUrl = URL.createObjectURL(file);
+  preview.querySelector("img").src = uploadPreviewUrl;
+  document.querySelector("#upload-filename").textContent = file.name;
+  document.querySelector("#upload-file-details").textContent = tr("upload.file_size", { size: (file.size / 1024 / 1024).toFixed(2) });
+  preview.hidden = false;
+});
+
+document.querySelector("#photo-upload-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const file = document.querySelector("#photo-file").files?.[0];
+  const submit = document.querySelector("#upload-submit");
+  const error = document.querySelector("#upload-error");
+  if (!file) { error.textContent = tr("upload.required"); error.hidden = false; return; }
+  const originalLabel = submit.textContent;
+  submit.disabled = true; submit.textContent = tr("upload.validating"); error.hidden = true;
+  const payload = new FormData();
+  payload.append("scan_job_id", state.scanId);
+  payload.append("folder", form.dataset.folder);
+  payload.append("photo", file, file.name);
+  try {
+    const resolved = await api(`${base}/api/uploads`, { method: "POST", body: payload });
+    const index = state.report.items.findIndex((item) => item.folder === form.dataset.folder);
+    state.report.items[index] = { ...state.report.items[index], ...resolved };
+    state.uploads.set(form.dataset.folder, resolved.upload_token);
+    state.overrides.delete(form.dataset.folder);
+    closeUploadDialog(); renderReport();
+  } catch (uploadError) {
+    error.textContent = uploadError.message; error.hidden = false;
+    submit.disabled = false; submit.textContent = originalLabel;
+  }
+});
+
 document.querySelector("#guidance")?.addEventListener("click", (event) => {
   if (event.target.closest(".guidance-download")) document.querySelector("#apply")?.click();
 });
 
 document.querySelector("#scan")?.addEventListener("click", async () => {
   const button = document.querySelector("#scan"); const status = document.querySelector("#status");
-  button.disabled = true; state.scanId = null; state.report = null; state.overrides.clear(); refreshActions();
+  button.disabled = true; state.scanId = null; state.report = null; state.overrides.clear(); state.uploads.clear(); refreshActions();
   try {
     const created = await api(`${base}/api/jobs/scan`, { method: "POST" }); state.scanId = created.id;
     const job = await waitForJob(created.id);
@@ -255,11 +340,11 @@ document.querySelector("#apply")?.addEventListener("click", async () => {
   if (!window.confirm(tr("download.confirm", { count: ready, filename: imageFilename }))) return;
   const status = document.querySelector("#status");
   try {
-    const created = await api(`${base}/api/jobs/apply`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scan_job_id: state.scanId, overrides: Object.fromEntries(state.overrides) }) });
+    const created = await api(`${base}/api/jobs/apply`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scan_job_id: state.scanId, overrides: Object.fromEntries(state.overrides), uploads: Object.fromEntries(state.uploads) }) });
     const job = await waitForJob(created.id);
     if (job.status !== "completed") throw new Error(job.error || tr("download.failed"));
     state.report = await api(`${base}/api/reports/apply/${encodeURIComponent(created.id)}`);
-    state.scanId = null; state.overrides.clear(); renderReport(); status.textContent = tr("download.complete"); await loadStatus();
+    state.scanId = null; state.overrides.clear(); state.uploads.clear(); renderReport(); status.textContent = tr("download.complete"); await loadStatus();
   } catch (error) { status.textContent = error.message; } finally { refreshActions(); }
 });
 

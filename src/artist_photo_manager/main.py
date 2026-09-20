@@ -5,9 +5,10 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
 import uvicorn
-from fastapi import FastAPI, Form, HTTPException, Query, Request, status
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -17,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import __version__
 from .config import BootstrapSettings, ConfigStore
-from .core import LastFmClient, read_report, usable_image_url
+from .core import MAX_DOWNLOAD, LastFmClient, existing_artist_image, read_report, usable_image_url
 from .diagnostics import browse_directories, diagnose_directory
 from .i18n import catalog, normalize_locale, translate
 from .runtime import Runtime
@@ -31,6 +32,7 @@ from .security import (
     validate_csrf,
     verify_password,
 )
+from .uploads import load_staged_upload, stage_upload
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 LASTFM_API_ACCOUNT_URL = "https://www.last.fm/api/account/create"
@@ -63,6 +65,7 @@ class CandidatePreviewRequest(BaseModel):
 class ApplyRequest(BaseModel):
     scan_job_id: str = Field(min_length=36, max_length=36)
     overrides: dict[str, str] = Field(default_factory=dict)
+    uploads: dict[str, str] = Field(default_factory=dict)
 
 
 def create_app(bootstrap: BootstrapSettings | None = None) -> FastAPI:
@@ -569,6 +572,110 @@ def create_app(bootstrap: BootstrapSettings | None = None) -> FastAPI:
             headers={"Cache-Control": "private, max-age=3600"},
         )
 
+    @app.post("/api/uploads")
+    async def upload_artist_photo(
+        request: Request,
+        scan_job_id: Annotated[str, Form(min_length=36, max_length=36)],
+        folder: Annotated[str, Form(min_length=1, max_length=255)],
+        photo: Annotated[UploadFile, File()],
+    ):
+        require_login(request)
+        validate_csrf(request, request.headers.get("X-CSRF-Token"))
+        locale = request_locale(request)
+        settings, _, _ = runtime.require()
+        report = load_job_report(scan_job_id, "scan")
+        item = next(
+            (
+                entry
+                for entry in report["items"]
+                if isinstance(entry, dict) and entry.get("folder") == folder
+            ),
+            None,
+        )
+        if item is None or item.get("status") != "review":
+            raise HTTPException(
+                status_code=409, detail=translate(locale, "upload.review_required")
+            )
+        artist_folder = (settings.music_root / folder).resolve()
+        if artist_folder.parent != settings.music_root.resolve() or not artist_folder.is_dir():
+            raise HTTPException(status_code=422, detail=translate(locale, "upload.invalid_artist"))
+        if existing_artist_image(artist_folder, settings.image_filename):
+            raise HTTPException(status_code=409, detail=translate(locale, "upload.already_exists"))
+        if photo.content_type not in {"image/jpeg", "image/jpg", "image/pjpeg"}:
+            raise HTTPException(status_code=422, detail=translate(locale, "upload.jpeg_only"))
+        try:
+            content = await photo.read(MAX_DOWNLOAD + 1)
+        finally:
+            await photo.close()
+        if len(content) > MAX_DOWNLOAD:
+            raise HTTPException(status_code=413, detail=translate(locale, "upload.too_large"))
+        try:
+            staged = stage_upload(
+                settings.data_dir,
+                scan_job_id=scan_job_id,
+                folder=folder,
+                original_name=photo.filename or "photo.jpg",
+                data=content,
+                locale=locale,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {
+            "folder": folder,
+            "path": str(artist_folder),
+            "status": "ready",
+            "match": {
+                "name": folder,
+                "selected_manually": True,
+                "uploaded_manually": True,
+            },
+            "upload_token": staged["token"],
+            "width": staged["width"],
+            "height": staged["height"],
+            "bytes": staged["bytes"],
+        }
+
+    @app.get("/api/uploads/{upload_token}")
+    def uploaded_photo_preview(request: Request, upload_token: str):
+        require_login(request)
+        settings, _, _ = runtime.require()
+        try:
+            content, _ = load_staged_upload(
+                settings.data_dir,
+                upload_token,
+                locale=request_locale(request),
+            )
+        except (OSError, ValueError):
+            raise HTTPException(status_code=404, detail="Uploaded photo not found") from None
+        return Response(
+            content=content,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, no-store"},
+        )
+
+    @app.get("/api/library-photo")
+    def library_photo(
+        request: Request, folder: str = Query(..., min_length=1, max_length=255)
+    ):
+        require_login(request)
+        settings, _, _ = runtime.require()
+        root = settings.music_root.resolve()
+        artist_folder = (root / folder).resolve()
+        if artist_folder.parent != root or not artist_folder.is_dir():
+            raise HTTPException(status_code=404, detail="Artist photo not found")
+        target = existing_artist_image(artist_folder, settings.image_filename)
+        if target is None or target.is_symlink():
+            raise HTTPException(status_code=404, detail="Artist photo not found")
+        try:
+            content = target.read_bytes()
+        except OSError:
+            raise HTTPException(status_code=404, detail="Artist photo not found") from None
+        return Response(
+            content=content,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, no-store"},
+        )
+
     @app.post("/api/jobs/apply")
     def create_apply(request: Request, data: ApplyRequest):
         require_login(request)
@@ -577,6 +684,8 @@ def create_app(bootstrap: BootstrapSettings | None = None) -> FastAPI:
         load_job_report(data.scan_job_id, "scan")
         if len(data.overrides) > 500:
             raise HTTPException(status_code=422, detail="Too many manual selections")
+        if len(data.uploads) > 500:
+            raise HTTPException(status_code=422, detail="Too many uploaded photo selections")
         diagnostic = diagnose_directory(str(settings.music_root))
         if not diagnostic["writable"]:
             raise HTTPException(status_code=409, detail="The library is read-only")
